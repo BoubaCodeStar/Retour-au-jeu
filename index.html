@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Retour au jeu</title>
+<style>
+  :root{
+    --bg:#000000;--surface:#141416;--surface-2:#1c1c1f;
+    --field:#15301f;--field-2:#1d3a27;
+    --chalk:#F2F2F2;--chalk-dim:#8A8A8E;--line:rgba(255,255,255,.12);
+    --amber:#FF7A1A;--amber-soft:rgba(255,122,26,.15);--radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);color:var(--chalk);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+    font-size:16px;line-height:1.45;
+    padding-bottom:env(safe-area-inset-bottom);-webkit-font-smoothing:antialiased;
+  }
+  .tnum{font-variant-numeric:tabular-nums;}
+
+  .board{
+    background:linear-gradient(180deg,#161618,#000);
+    border-bottom:1px solid var(--line);
+    padding:calc(env(safe-area-inset-top) + 18px) 20px 18px;
+    position:sticky;top:0;z-index:10;
+  }
+  .brand{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+  .brand h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;}
+  .brand .sub{font-size:11px;color:var(--chalk-dim);letter-spacing:.14em;text-transform:uppercase;}
+
+  .weeks{display:flex;gap:7px;margin:16px 0 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .weeks::-webkit-scrollbar{display:none;}
+  .wk{
+    flex:0 0 auto;min-width:46px;text-align:center;background:transparent;color:var(--chalk-dim);
+    border:1px solid var(--line);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:700;
+    letter-spacing:.08em;text-transform:uppercase;cursor:pointer;font-variant-numeric:tabular-nums;
+  }
+  .wk.active{background:var(--amber);color:#1a0d02;border-color:var(--amber);}
+
+  .scoreline{display:flex;align-items:flex-end;justify-content:space-between;margin-top:14px;}
+  .scoreline .big{font-size:40px;font-weight:800;letter-spacing:.02em;line-height:1;}
+  .scoreline .count{font-size:14px;color:var(--chalk-dim);text-transform:uppercase;letter-spacing:.1em;}
+  .scoreline .count b{color:var(--chalk);font-size:22px;}
+
+  .pitch-wrap{margin-top:14px;}
+  .pitch{
+    position:relative;height:26px;border-radius:6px;overflow:hidden;
+    background:repeating-linear-gradient(90deg,var(--field) 0 28px,var(--field-2) 28px 56px);
+    border:1px solid var(--line);
+  }
+  .pitch .marks{position:absolute;inset:0;display:flex;}
+  .pitch .marks span{flex:1;border-right:1px solid rgba(242,242,242,.22);}
+  .pitch .marks span:last-child{border-right:none;}
+  .pitch .fill{
+    position:absolute;left:0;top:0;bottom:0;width:0;
+    background:linear-gradient(90deg,#FF7A1A,#ff9a4d);
+    transition:width .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .pitch .try{
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--chalk-dim);text-transform:uppercase;
+  }
+  .pitch.scored .try{color:#1a0d02;}
+  .pitch-label{display:flex;justify-content:space-between;margin-top:7px;font-size:11px;color:var(--chalk-dim);letter-spacing:.06em;}
+
+  .tabs{display:flex;gap:2px;padding:14px 16px 0;background:var(--bg);position:sticky;top:0;}
+  .tab{
+    flex:1;text-align:center;padding:11px 4px;font-size:12px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--chalk-dim);background:transparent;border:none;
+    border-bottom:2px solid transparent;cursor:pointer;
+  }
+  .tab.active{color:var(--chalk);border-bottom-color:var(--amber);}
+
+  main{padding:18px 20px 60px;max-width:560px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line);
+    border-radius:var(--radius);padding:15px 16px;margin-bottom:13px;
+    transition:border-color .25s,background .25s,opacity .25s;
+  }
+  .card.done{border-left-color:var(--amber);background:linear-gradient(180deg,var(--amber-soft),var(--surface));}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .tag{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--chalk-dim);}
+  .card.done .tag{color:var(--amber);}
+  .card h3{margin:8px 0 0;font-size:17px;font-weight:700;letter-spacing:.01em;}
+  .detail{margin:6px 0 0;color:var(--chalk-dim);font-size:14.5px;}
+  ul.ex{list-style:none;margin:10px 0 0;padding:0;}
+  ul.ex li{padding:6px 0;border-top:1px solid var(--line);font-size:14.5px;display:flex;justify-content:space-between;gap:14px;}
+  ul.ex li:first-child{border-top:none;}
+  ul.ex li .reps{color:var(--chalk-dim);font-variant-numeric:tabular-nums;flex:0 0 auto;}
+  .finisher{margin-top:11px;font-size:12.5px;color:var(--chalk-dim);font-style:italic;}
+
+  .check{
+    flex:0 0 auto;width:34px;height:34px;border-radius:999px;border:2px solid var(--line);
+    background:transparent;cursor:pointer;display:grid;place-items:center;transition:.2s;
+  }
+  .check svg{width:17px;height:17px;stroke:var(--chalk-dim);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:.2s;}
+  .card.done .check{background:var(--amber);border-color:var(--amber);}
+  .card.done .check svg{stroke:#1a0d02;}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;}
+  .panel h2{margin:0 0 2px;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-dim);}
+  .stat-row{display:flex;align-items:baseline;gap:10px;margin:8px 0 12px;}
+  .stat-row .v{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .stat-row .u{font-size:14px;color:var(--chalk-dim);}
+  .stat-row .delta{margin-left:auto;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .delta.down{color:var(--amber);}
+  .delta.up{color:var(--chalk-dim);}
+
+  /* program progress bar */
+  .bar-track{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;}
+  .bar-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#FF7A1A,#ff9a4d);transition:width .5s cubic-bezier(.2,.8,.2,1);}
+
+  /* week-by-week bars */
+  .weekbars{display:flex;align-items:flex-end;gap:9px;margin-top:6px;}
+  .wbar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .wbar .wn{font-size:12px;font-weight:700;color:var(--chalk);font-variant-numeric:tabular-nums;}
+  .wbar .wtrack{width:100%;height:96px;background:rgba(255,255,255,.07);border-radius:6px;display:flex;align-items:flex-end;overflow:hidden;}
+  .wbar .wtrack i{display:block;width:100%;background:linear-gradient(180deg,#ff9a4d,#FF7A1A);transition:height .45s cubic-bezier(.2,.8,.2,1);}
+  .wbar .wtrack.full i{background:linear-gradient(180deg,#ffb066,#FF7A1A);}
+  .wbar .wlbl{font-size:11px;color:var(--chalk-dim);letter-spacing:.05em;font-variant-numeric:tabular-nums;}
+
+  .adder{display:flex;gap:8px;}
+  .adder input{
+    flex:1;background:var(--bg);border:1px solid var(--line);color:var(--chalk);
+    border-radius:10px;padding:11px 13px;font-size:16px;font-variant-numeric:tabular-nums;
+  }
+  .adder input:focus{outline:2px solid var(--amber);outline-offset:1px;border-color:var(--amber);}
+  .adder button{
+    flex:0 0 auto;background:var(--amber);color:#1a0d02;border:none;border-radius:10px;
+    padding:0 18px;font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+  }
+  svg.spark{width:100%;height:60px;margin-top:14px;display:block;}
+  .log{list-style:none;margin:12px 0 0;padding:0;font-size:14px;}
+  .log li{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);color:var(--chalk-dim);font-variant-numeric:tabular-nums;}
+  .log li b{color:var(--chalk);font-weight:700;}
+  .empty{color:var(--chalk-dim);font-size:13.5px;margin-top:10px;font-style:italic;}
+
+  .memo{font-size:13.5px;color:var(--chalk-dim);line-height:1.6;}
+  .memo b{color:var(--chalk);}
+  .note{font-size:11.5px;color:var(--chalk-dim);text-align:center;padding:10px 24px 0;line-height:1.5;}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+
+<header class="board">
+  <div class="brand">
+    <h1>Retour au jeu</h1>
+    <span class="sub">6 semaines</span>
+  </div>
+  <div class="weeks" id="weeks"></div>
+  <div class="scoreline">
+    <div class="big tnum" id="weekBig">SEM 01</div>
+    <div class="count">séances <b class="tnum" id="weekCount">0</b>/4</div>
+  </div>
+  <div class="pitch-wrap">
+    <div class="pitch" id="pitch">
+      <div class="marks"><span></span><span></span><span></span><span></span></div>
+      <div class="fill" id="pitchFill"></div>
+      <div class="try" id="tryLabel">en-but</div>
+    </div>
+    <div class="pitch-label"><span>coup d'envoi</span><span>essai · semaine bouclée</span></div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-view="seances">Séances</button>
+  <button class="tab" data-view="progression">Progression</button>
+  <button class="tab" data-view="suivi">Suivi</button>
+</nav>
+
+<main>
+  <section class="view active" id="view-seances"></section>
+
+  <section class="view" id="view-progression">
+    <div class="panel">
+      <h2>Programme</h2>
+      <div class="stat-row">
+        <span class="v tnum" id="progTotal">0</span><span class="u">/ 24 séances</span>
+        <span class="delta down tnum" id="progPct"></span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="progFill"></div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Semaine par semaine</h2>
+      <div class="weekbars" id="weekBars"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Poids</h2>
+      <div class="stat-row">
+        <span class="v tnum" id="weightNow">—</span><span class="u">kg</span>
+        <span class="delta" id="weightDelta"></span>
+      </div>
+      <svg class="spark" id="weightSpark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <p class="empty" id="weightHint">Saisis ton poids dans l'onglet Suivi pour voir la courbe se construire.</p>
+    </div>
+  </section>
+
+  <section class="view" id="view-suivi">
+    <div class="panel">
+      <h2>Saisir le poids</h2>
+      <div class="adder">
+        <input id="weightInput" type="number" inputmode="decimal" step="0.1" placeholder="ex. 108.5">
+        <button id="weightAdd">Ajouter</button>
+      </div>
+      <ul class="log" id="weightLog"></ul>
+    </div>
+
+    <div class="panel">
+      <h2>Mémo</h2>
+      <p class="memo">
+        <b>Bouffe (80% du job)</b> — déficit ~300–500 kcal · protéines 150–180 g/j · légumes à volonté · alcool & sucres rapides au minimum · 2–3 L d'eau.<br><br>
+        <b>Course</b> — l'endurance se court lentement (7:00–7:30/km) exprès. L'intensité, c'est uniquement la séance qualité.<br><br>
+        <b>Pied</b> — sauts & sprints au sol à partir de la sem. 5. Douleur (≠ courbature) → vélo/rameur et on fait vérifier.
+      </p>
+    </div>
+  </section>
+</main>
+
+<p class="note">Données enregistrées en local sur cet appareil. Ajoute la page à l'écran d'accueil pour l'ouvrir comme une appli.</p>
+
+<script>
+"use strict";
+
+var MUSCU_A = [
+  ["Squat barre","4×6-10"],["Développé couché","4×8-10"],["Tirage vertical / tractions","4×8-10"],
+  ["Soulevé de terre roumain","3×10"],["Gainage planche","3×45 s"]
+];
+var MUSCU_B = [
+  ["Soulevé de terre trap-bar","4×6-8"],["Développé militaire","4×8-10"],["Rowing assis","4×10"],
+  ["Presse à cuisses / fentes","3×10"],["Relevés de jambes suspendu","3×12"]
+];
+var FINISHER = "Finisher (option) : rameur/vélo 8 × (20 s sprint / 40 s easy).";
+
+var WEEKS = [
+  {q:"5 × 3 min @ 6:00/km · récup 90 s trot",      e:"30 min easy @ 7:15/km"},
+  {q:"4 × 5 min @ 6:10/km · récup 90 s",            e:"35 min easy"},
+  {q:"3 × 8 min @ 6:00/km (seuil) · récup 2 min",   e:"40 min easy"},
+  {q:"6 × 2 min @ 5:45/km · récup 90 s",            e:"45 min · 10 dernières @ 6:30/km"},
+  {q:"2 × 15 min @ 6:00/km · récup 3 min",          e:"50 min easy (ou 10 km tranquille)"},
+  {q:"25 min continu @ 6:00/km (ou test 5 km)",     e:"10 km ~6:20–6:30/km de moyenne"}
+];
+
+function sessions(w){
+  return [
+    {type:"strength",tag:"Muscu A",title:"Force — bas + haut",ex:MUSCU_A},
+    {type:"run",tag:"Course · Qualité",title:"Vitesse / allure cible",detail:WEEKS[w].q},
+    {type:"strength",tag:"Muscu B",title:"Force — chaîne postérieure",ex:MUSCU_B},
+    {type:"run",tag:"Course · Endurance",title:"Moteur aérobie",detail:WEEKS[w].e}
+  ];
+}
+
+var KEY="raj_v1";
+var DB={progress:{},weight:[]};
+function load(){
+  try{var r=localStorage.getItem(KEY);if(r)DB=JSON.parse(r);}catch(e){}
+  if(!DB.progress)DB.progress={};if(!DB.weight)DB.weight=[];
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}
+
+var week=0;
+function doneSet(w){return (DB.progress[w]=DB.progress[w]||{});}
+function countDone(w){var s=doneSet(w),n=0;for(var k in s){if(s[k])n++;}return n;}
+function totalDone(){var t=0;for(var i=0;i<6;i++)t+=countDone(i);return t;}
+
+function pad(n){return (n<10?"0":"")+n;}
+
+function renderHeader(){
+  var wks=document.getElementById("weeks");wks.innerHTML="";
+  for(var i=0;i<6;i++){
+    var b=document.createElement("button");
+    b.className="wk"+(i===week?" active":"");
+    b.textContent="S"+pad(i+1);
+    b.setAttribute("aria-label","Semaine "+(i+1));
+    (function(idx){b.onclick=function(){week=idx;renderHeader();renderSessions();};})(i);
+    wks.appendChild(b);
+  }
+  document.getElementById("weekBig").textContent="SEM "+pad(week+1);
+  var n=countDone(week);
+  document.getElementById("weekCount").textContent=n;
+  document.getElementById("pitchFill").style.width=Math.min(100,n/4*100)+"%";
+  var pitch=document.getElementById("pitch"),tl=document.getElementById("tryLabel");
+  if(n>=4){pitch.classList.add("scored");tl.textContent="essai ✓";}
+  else{pitch.classList.remove("scored");tl.textContent="en-but";}
+}
+
+function check(done){
+  return '<button class="check" aria-label="'+(done?"Validée":"À faire")+'">'
+    +'<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button>';
+}
+function renderSessions(){
+  var host=document.getElementById("view-seances");host.innerHTML="";
+  var list=sessions(week),s=doneSet(week);
+  list.forEach(function(se,i){
+    var done=!!s[i];
+    var card=document.createElement("div");
+    card.className="card"+(done?" done":"");
+    var body="";
+    if(se.type==="strength"){
+      body='<ul class="ex">'+se.ex.map(function(x){
+        return '<li><span>'+x[0]+'</span><span class="reps">'+x[1]+'</span></li>';
+      }).join("")+'</ul><div class="finisher">'+FINISHER+'</div>';
+    }else{
+      body='<p class="detail">'+se.detail+'</p>';
+    }
+    card.innerHTML='<div class="card-head"><span class="tag">'+se.tag+'</span>'+check(done)+'</div>'
+      +'<h3>'+se.title+'</h3>'+body;
+    card.querySelector(".check").onclick=function(){
+      s[i]=!s[i];save();renderHeader();renderSessions();renderProgression();
+    };
+    host.appendChild(card);
+  });
+}
+
+function renderProgression(){
+  var t=totalDone();
+  document.getElementById("progTotal").textContent=t;
+  var pct=Math.round(t/24*100);
+  document.getElementById("progPct").textContent=pct+"%";
+  document.getElementById("progFill").style.width=pct+"%";
+  var host=document.getElementById("weekBars");
+  host.innerHTML="";
+  for(var i=0;i<6;i++){
+    var n=countDone(i),h=n/4*100,full=n>=4?" full":"";
+    var col=document.createElement("div");
+    col.className="wbar";
+    col.innerHTML='<span class="wn">'+n+'</span>'
+      +'<div class="wtrack'+full+'"><i style="height:'+h+'%"></i></div>'
+      +'<span class="wlbl">S'+pad(i+1)+'</span>';
+    host.appendChild(col);
+  }
+}
+
+function fmtDate(iso){var p=iso.split("-");return p[2]+"/"+p[1];}
+function today(){return new Date().toISOString().slice(0,10);}
+
+function renderWeight(){
+  var arr=DB.weight;
+  var now=document.getElementById("weightNow"),del=document.getElementById("weightDelta");
+  var hint=document.getElementById("weightHint");
+  if(arr.length){
+    now.textContent=arr[arr.length-1].v.toFixed(1);
+    if(arr.length>1){
+      var d=arr[arr.length-1].v-arr[0].v;
+      del.textContent=(d>0?"+":"")+d.toFixed(1)+" kg depuis le départ";
+      del.className="delta "+(d<0?"down":"up");
+    }else{del.textContent="";del.className="delta";}
+  }else{now.textContent="—";del.textContent="";}
+  var svg=document.getElementById("weightSpark");
+  if(arr.length>1){
+    if(hint)hint.style.display="none";
+    var vs=arr.map(function(a){return a.v;});
+    var mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs),rng=(mx-mn)||1;
+    var W=300,H=60,pd=7;
+    var pts=arr.map(function(a,i){
+      var x=(i/(arr.length-1))*(W-pd*2)+pd;
+      var y=H-pd-((a.v-mn)/rng)*(H-pd*2);
+      return x.toFixed(1)+","+y.toFixed(1);
+    }).join(" ");
+    svg.innerHTML='<polyline points="'+pts+'" fill="none" stroke="#FF7A1A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+  }else{svg.innerHTML="";if(hint)hint.style.display="";}
+  var log=document.getElementById("weightLog");
+  if(log){
+    log.innerHTML=arr.slice().reverse().slice(0,10).map(function(a){
+      return '<li><span>'+fmtDate(a.d)+'</span><b>'+a.v.toFixed(1)+' kg</b></li>';
+    }).join("");
+  }
+}
+
+function addWeight(){
+  var inp=document.getElementById("weightInput");
+  var v=parseFloat(inp.value);
+  if(!isFinite(v)||v<=0){return;}
+  var t=today(),found=false;
+  for(var i=0;i<DB.weight.length;i++){if(DB.weight[i].d===t){DB.weight[i].v=v;found=true;break;}}
+  if(!found)DB.weight.push({d:t,v:v});
+  DB.weight.sort(function(a,b){return a.d<b.d?-1:1;});
+  inp.value="";save();renderWeight();
+}
+
+function setupTabs(){
+  var tabs=document.querySelectorAll(".tab");
+  tabs.forEach(function(t){
+    t.onclick=function(){
+      tabs.forEach(function(x){x.classList.remove("active");});
+      t.classList.add("active");
+      document.querySelectorAll(".view").forEach(function(v){v.classList.remove("active");});
+      document.getElementById("view-"+t.dataset.view).classList.add("active");
+    };
+  });
+}
+
+load();
+setupTabs();
+renderHeader();
+renderSessions();
+renderProgression();
+renderWeight();
+document.getElementById("weightAdd").onclick=addWeight;
+document.getElementById("weightInput").addEventListener("keydown",function(e){if(e.key==="Enter")addWeight();});
+</script>
+</body>
+</html>
